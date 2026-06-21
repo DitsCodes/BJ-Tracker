@@ -44,7 +44,7 @@ export function PlayerArea({ cards, handTotal, isTarget, onClickArea, label }: P
         ) : (
           <>
             {cards.map((card, i) => (
-              <div key={i} className="dealt-card">
+              <div key={`${i}-${card}`} className="dealt-card">
                 {getCardName(card)}
               </div>
             ))}

@@ -2,6 +2,7 @@ import type { Hand } from '../types';
 
 export interface SessionStats {
   totalHands: number;
+  totalRounds: number;
   wins: number;
   losses: number;
   pushes: number;
@@ -14,13 +15,56 @@ export interface SessionStats {
   biggestWin: number;
   biggestLoss: number;
   currentStreak: { type: 'win' | 'loss' | 'push' | 'none'; count: number };
-  profitHistory: number[]; // running P/L after each hand
+  profitHistory: number[];
+}
+
+export interface RoundGroup {
+  hands: Hand[];
+  netProfitLoss: number;
+  splitGroupId?: string;
+}
+
+/** Group consecutive hands; split pairs share a splitGroupId. */
+export function groupIntoRounds(hands: Hand[]): RoundGroup[] {
+  const rounds: RoundGroup[] = [];
+  let i = 0;
+  while (i < hands.length) {
+    const hand = hands[i];
+    if (
+      hand.splitGroupId &&
+      i + 1 < hands.length &&
+      hands[i + 1].splitGroupId === hand.splitGroupId
+    ) {
+      const group = [hand, hands[i + 1]];
+      rounds.push({
+        hands: group,
+        netProfitLoss: group.reduce((sum, h) => sum + h.profitLoss, 0),
+        splitGroupId: hand.splitGroupId,
+      });
+      i += 2;
+    } else {
+      rounds.push({
+        hands: [hand],
+        netProfitLoss: hand.profitLoss,
+        splitGroupId: hand.splitGroupId,
+      });
+      i += 1;
+    }
+  }
+  return rounds;
+}
+
+function roundOutcome(netPL: number): 'win' | 'loss' | 'push' {
+  if (netPL > 0) return 'win';
+  if (netPL < 0) return 'loss';
+  return 'push';
 }
 
 export function calculateStats(hands: Hand[]): SessionStats {
   if (hands.length === 0) {
     return {
       totalHands: 0,
+      totalRounds: 0,
       wins: 0,
       losses: 0,
       pushes: 0,
@@ -52,7 +96,6 @@ export function calculateStats(hands: Hand[]): SessionStats {
   for (const hand of hands) {
     totalBet += hand.betAmount;
     netProfitLoss += hand.profitLoss;
-    profitHistory.push(netProfitLoss);
 
     if (hand.profitLoss > biggestWin) biggestWin = hand.profitLoss;
     if (hand.profitLoss < biggestLoss) biggestLoss = hand.profitLoss;
@@ -77,11 +120,17 @@ export function calculateStats(hands: Hand[]): SessionStats {
     }
   }
 
-  // Calculate current streak
+  const rounds = groupIntoRounds(hands);
+  let runningPL = 0;
+  for (const round of rounds) {
+    runningPL += round.netProfitLoss;
+    profitHistory.push(runningPL);
+  }
+
   let streakType: 'win' | 'loss' | 'push' | 'none' = 'none';
   let streakCount = 0;
-  for (let i = hands.length - 1; i >= 0; i--) {
-    const outcome: 'win' | 'loss' | 'push' = hands[i].outcome === 'blackjack' ? 'win' : hands[i].outcome as 'win' | 'loss' | 'push';
+  for (let i = rounds.length - 1; i >= 0; i--) {
+    const outcome = roundOutcome(rounds[i].netProfitLoss);
     if (streakType === 'none') {
       streakType = outcome;
       streakCount = 1;
@@ -92,11 +141,12 @@ export function calculateStats(hands: Hand[]): SessionStats {
     }
   }
 
-  const decisiveHands = wins + losses; // exclude pushes from win rate
+  const decisiveHands = wins + losses;
   const winRate = decisiveHands > 0 ? (wins / decisiveHands) * 100 : 0;
 
   return {
     totalHands: hands.length,
+    totalRounds: rounds.length,
     wins,
     losses,
     pushes,

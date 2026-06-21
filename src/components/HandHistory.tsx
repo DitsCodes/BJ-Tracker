@@ -1,6 +1,6 @@
 import type { Hand } from '../types';
 import { getCardName } from '../utils/cardUtils';
-import { calculateStats } from '../utils/stats';
+import { calculateStats, groupIntoRounds } from '../utils/stats';
 
 interface HandHistoryProps {
   hands: Hand[];
@@ -99,7 +99,8 @@ function ProfitChart({ profitHistory }: { profitHistory: number[] }) {
 
 export function HandHistory({ hands, onClose, onClear }: HandHistoryProps) {
   const stats = calculateStats(hands);
-  const reversedHands = [...hands].reverse();
+  const rounds = groupIntoRounds(hands);
+  const reversedRounds = [...rounds].reverse();
 
   return (
     <div className="history-overlay">
@@ -138,8 +139,12 @@ export function HandHistory({ hands, onClose, onClear }: HandHistoryProps) {
               <div className="stat-label">Net P/L</div>
             </div>
             <div className="stat-card">
+              <div className="stat-value">{stats.totalRounds}</div>
+              <div className="stat-label">Rounds Played</div>
+            </div>
+            <div className="stat-card">
               <div className="stat-value">{stats.totalHands}</div>
-              <div className="stat-label">Hands Played</div>
+              <div className="stat-label">Hands (incl. splits)</div>
             </div>
             <div className="stat-card">
               <div className="stat-value">{stats.winRate.toFixed(1)}%</div>
@@ -201,31 +206,55 @@ export function HandHistory({ hands, onClose, onClear }: HandHistoryProps) {
                 </tr>
               </thead>
               <tbody>
-                {reversedHands.map((hand, idx) => (
-                  <tr key={hand.id}>
-                    <td>{hands.length - idx}</td>
-                    <td>{hand.dealerCards.map(getCardName).join(', ')}</td>
-                    <td>{hand.playerCards.map(getCardName).join(', ')}</td>
-                    <td>
-                      ${hand.betAmount.toFixed(2)}
-                      {hand.wasDoubled && <span className="hand-badge doubled">2x</span>}
-                      {hand.wasSplit && <span className="hand-badge split">SP</span>}
-                    </td>
-                    <td>
-                      <span className={`outcome-cell ${hand.outcome}`}>
-                        {hand.outcome === 'blackjack' ? 'BJ' : hand.outcome}
-                      </span>
-                    </td>
-                    <td>
-                      <span className={`pl-cell ${hand.profitLoss >= 0 ? 'positive' : 'negative'}`}>
-                        {hand.profitLoss >= 0 ? '+' : ''}${hand.profitLoss.toFixed(2)}
-                      </span>
-                    </td>
-                    <td>{hand.runningCount >= 0 ? '+' : ''}{hand.runningCount}</td>
-                    <td>{hand.trueCount >= 0 ? '+' : ''}{hand.trueCount}</td>
-                    <td>{hand.recommendedAction}</td>
-                  </tr>
-                ))}
+                {reversedRounds.map((round, roundIdx) =>
+                  round.hands.map((hand, handIdx) => {
+                    const rowNum = rounds.length - roundIdx;
+                    const isSplitGroup = round.hands.length > 1;
+                    const isFirstInGroup = handIdx === 0;
+                    const isLastInGroup = handIdx === round.hands.length - 1;
+                    return (
+                      <tr
+                        key={hand.id}
+                        className={
+                          isSplitGroup
+                            ? `split-group-row ${isFirstInGroup ? 'split-group-start' : ''} ${isLastInGroup ? 'split-group-end' : ''}`
+                            : undefined
+                        }
+                      >
+                        <td>
+                          {isFirstInGroup ? rowNum : ''}
+                          {isSplitGroup && isFirstInGroup && (
+                            <span className="hand-badge split">SP</span>
+                          )}
+                        </td>
+                        <td>{hand.dealerCards.map(getCardName).join(', ')}</td>
+                        <td>{hand.playerCards.map(getCardName).join(', ')}</td>
+                        <td>
+                          ${hand.betAmount.toFixed(2)}
+                          {hand.wasDoubled && <span className="hand-badge doubled">2x</span>}
+                        </td>
+                        <td>
+                          <span className={`outcome-cell ${hand.outcome}`}>
+                            {hand.outcome === 'blackjack' ? 'BJ' : hand.outcome}
+                          </span>
+                        </td>
+                        <td>
+                          <span className={`pl-cell ${hand.profitLoss >= 0 ? 'positive' : 'negative'}`}>
+                            {hand.profitLoss >= 0 ? '+' : ''}${hand.profitLoss.toFixed(2)}
+                          </span>
+                          {isLastInGroup && isSplitGroup && (
+                            <div className="split-net-pl">
+                              Net: {round.netProfitLoss >= 0 ? '+' : ''}${round.netProfitLoss.toFixed(2)}
+                            </div>
+                          )}
+                        </td>
+                        <td>{hand.runningCount >= 0 ? '+' : ''}{hand.runningCount}</td>
+                        <td>{hand.trueCount >= 0 ? '+' : ''}{hand.trueCount}</td>
+                        <td>{hand.recommendedAction}</td>
+                      </tr>
+                    );
+                  }),
+                )}
               </tbody>
             </table>
           </div>

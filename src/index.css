@@ -599,6 +599,85 @@ body {
   color: var(--yellow);
 }
 
+.strategy-advisor.compact {
+  padding: 12px 14px;
+}
+
+.strategy-advisor.compact .advice-action {
+  font-size: 20px;
+}
+
+.strategy-advisor.highlighted {
+  border-color: var(--red-bright);
+  box-shadow: 0 0 12px var(--red-glow);
+}
+
+.strategy-advisor .advice-hand-label {
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+  color: var(--text-muted);
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+
+.split-strategy-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px;
+}
+
+@media (max-width: 600px) {
+  .split-strategy-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.ace-split-banner {
+  font-size: 12px;
+  color: var(--yellow);
+  background: rgba(234, 179, 8, 0.1);
+  border: 1px solid rgba(234, 179, 8, 0.25);
+  border-radius: var(--radius);
+  padding: 8px 12px;
+  text-align: center;
+  margin-top: 8px;
+}
+
+.card-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.card-btn:disabled:hover {
+  border-color: var(--border);
+  transform: none;
+  box-shadow: none;
+}
+
+.split-group-row.split-group-start td {
+  border-top: 2px solid rgba(139, 92, 246, 0.4);
+}
+
+.split-group-row.split-group-end td {
+  border-bottom: 2px solid rgba(139, 92, 246, 0.4);
+}
+
+.split-group-row td:first-child {
+  border-left: 2px solid rgba(139, 92, 246, 0.4);
+}
+
+.split-group-row td:last-child {
+  border-right: 2px solid rgba(139, 92, 246, 0.4);
+}
+
+.split-net-pl {
+  font-size: 11px;
+  color: var(--text-muted);
+  margin-top: 4px;
+  font-weight: 600;
+}
+
 /* ============ OUTCOME SECTION WRAPPER ============ */
 .outcome-section-wrapper {
   display: flex;
@@ -637,6 +716,17 @@ body {
   background: var(--red-dark);
   border-color: var(--red-mid);
   color: white;
+}
+
+.modifier-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.modifier-btn:disabled:hover {
+  border-color: var(--border);
+  background: var(--bg-card);
+  color: var(--text-secondary);
 }
 
 .modifier-btn.small {
@@ -681,12 +771,19 @@ body {
 }
 
 .split-outcome-row {
-  display: flex;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
   gap: 8px;
 }
 
+@media (max-width: 600px) {
+  .split-outcome-row {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
 .split-outcome-btn {
-  flex: 1;
+  min-height: 44px;
   padding: 10px 8px;
   border: 2px solid var(--border);
   border-radius: var(--radius);

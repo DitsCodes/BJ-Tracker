@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { roundMoney } from '../utils/cardUtils';
 
 interface BetInputProps {
@@ -13,13 +13,6 @@ export function BetInput({ lastBet, recommendedBet, unitBet, trueCount, onSubmit
   // Pre-fill with recommended bet, or last bet if no recommendation
   const initialBet = recommendedBet > 0 ? recommendedBet : lastBet > 0 ? lastBet : 0;
   const [bet, setBet] = useState(initialBet > 0 ? initialBet.toString() : '');
-
-  // Update when recommended bet changes (e.g. after TC shifts between hands)
-  useEffect(() => {
-    if (recommendedBet > 0) {
-      setBet(roundMoney(recommendedBet).toString());
-    }
-  }, [recommendedBet]);
 
   const handleSubmit = () => {
     const amount = parseFloat(bet);

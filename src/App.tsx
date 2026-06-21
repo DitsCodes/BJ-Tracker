@@ -9,71 +9,9 @@ import { OutcomeButtons } from './components/OutcomeButtons';
 import { HandHistory } from './components/HandHistory';
 import { SessionSetup } from './components/SessionSetup';
 import { ConfirmModal } from './components/ConfirmModal';
-import { useSession } from './hooks/useSession';
+import { PhaseIndicator } from './components/PhaseIndicator';
+import { useGameSession } from './hooks/useGameSession';
 import './index.css';
-
-function PhaseIndicator({ phase, canUndo, onUndo, onCancel, cardTarget, isSplitMode, activeSplitHand }: {
-  phase: string;
-  canUndo: boolean;
-  onUndo: () => void;
-  onCancel: () => void;
-  cardTarget: 'player' | 'dealer';
-  isSplitMode: boolean;
-  activeSplitHand: 0 | 1;
-}) {
-  let message = '';
-  switch (phase) {
-    case 'session_setup':
-      message = 'Set up your session';
-      break;
-    case 'enter_bet':
-      message = 'Enter your bet amount to start';
-      break;
-    case 'dealer_card':
-      message = "Click the dealer's up card";
-      break;
-    case 'player_card_1':
-      message = 'Click your first card';
-      break;
-    case 'player_card_2':
-      message = 'Click your second card';
-      break;
-    case 'playing':
-      if (isSplitMode) {
-        message = cardTarget === 'dealer'
-          ? "Adding cards to dealer's hand for count"
-          : `Adding cards to Hand ${activeSplitHand + 1} \u2014 click a hand to switch`;
-      } else {
-        message = cardTarget === 'dealer'
-          ? "Adding cards to dealer's hand for count"
-          : 'Click a card to hit, or record the outcome';
-      }
-      break;
-    case 'hand_over':
-      message = 'Record the hand result';
-      break;
-    default:
-      message = '';
-  }
-
-  return (
-    <div className="phase-indicator">
-      <span className="highlight">{message}</span>
-      {phase !== 'enter_bet' && phase !== 'session_setup' && (
-        <div style={{ marginTop: '8px', display: 'flex', gap: '8px', justifyContent: 'center' }}>
-          {canUndo && (
-            <button className="btn btn-sm btn-outline" onClick={onUndo}>
-              Undo Last Card
-            </button>
-          )}
-          <button className="btn btn-sm btn-outline" onClick={onCancel}>
-            Cancel Hand
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
 
 export default function App() {
   const {
@@ -86,18 +24,24 @@ export default function App() {
     runningCount,
     trueCount,
     recommendation,
+    splitRecommendations,
     playerTotal,
     allHands,
     cardTarget,
     recommendedBet,
     shoePenetration,
     shouldResetShoe,
-
+    isDoubled,
     isSplitMode,
+    isAceSplit,
+    canSplitHand,
     splitHandCards,
     splitHandTotals,
     activeSplitHand,
-
+    splitHands,
+    bothSplitOutcomesSelected,
+    canUndo,
+    canHit,
     startSession,
     submitBet,
     onCardClick,
@@ -106,16 +50,18 @@ export default function App() {
     enterSplitMode,
     exitSplitMode,
     setActiveSplitHand,
+    setCardTarget,
+    setDoubled,
+    toggleSplitOutcome,
+    toggleSplitDoubled,
     newShoe,
     newSession,
     setShowHistory,
     undoLastCard,
     cancelHand,
     clearHistory,
-    setCardTarget,
-  } = useSession();
+  } = useGameSession();
 
-  // Confirmation modal state
   const [confirmAction, setConfirmAction] = useState<'newShoe' | 'newSession' | null>(null);
 
   const handleConfirm = () => {
@@ -123,18 +69,6 @@ export default function App() {
     if (confirmAction === 'newSession') newSession();
     setConfirmAction(null);
   };
-
-  const canUndo = (() => {
-    if (isSplitMode && gamePhase === 'playing') {
-      if (cardTarget === 'dealer') return currentDealerCards.length > 1;
-      return splitHandCards[activeSplitHand].length > 1;
-    }
-    return (
-      (gamePhase === 'playing' && currentPlayerCards.length > 0) ||
-      gamePhase === 'player_card_2' ||
-      gamePhase === 'player_card_1'
-    );
-  })();
 
   const showShoeWarning = shouldResetShoe && gamePhase === 'enter_bet';
 
@@ -155,7 +89,6 @@ export default function App() {
 
       <main className="app-main">
         <div className="game-area">
-          {/* Shoe reset notification */}
           {showShoeWarning && (
             <div className="shoe-reset-banner">
               <div className="shoe-reset-text">
@@ -170,7 +103,6 @@ export default function App() {
             </div>
           )}
 
-          {/* Phase indicator */}
           {gamePhase !== 'session_setup' && (
             <PhaseIndicator
               phase={gamePhase}
@@ -180,10 +112,10 @@ export default function App() {
               cardTarget={cardTarget}
               isSplitMode={isSplitMode}
               activeSplitHand={activeSplitHand}
+              isAceSplit={isAceSplit}
             />
           )}
 
-          {/* Session setup */}
           {gamePhase === 'session_setup' && (
             <SessionSetup
               lastUnitBet={session.unitBet}
@@ -192,9 +124,9 @@ export default function App() {
             />
           )}
 
-          {/* Bet input */}
           {gamePhase === 'enter_bet' && (
             <BetInput
+              key={`bet-${recommendedBet}`}
               lastBet={currentBet}
               recommendedBet={recommendedBet}
               unitBet={session.unitBet}
@@ -203,7 +135,6 @@ export default function App() {
             />
           )}
 
-          {/* Dealer area */}
           {gamePhase !== 'enter_bet' && gamePhase !== 'session_setup' && (
             <DealerArea
               cards={currentDealerCards}
@@ -212,64 +143,99 @@ export default function App() {
             />
           )}
 
-          {/* Player area: normal mode */}
-          {!isSplitMode && gamePhase !== 'enter_bet' && gamePhase !== 'session_setup' && gamePhase !== 'dealer_card' && (
-            <PlayerArea
-              cards={currentPlayerCards}
-              handTotal={playerTotal}
-              isTarget={gamePhase === 'playing' && cardTarget === 'player'}
-              onClickArea={gamePhase === 'playing' ? () => setCardTarget('player') : undefined}
-            />
-          )}
+          {!isSplitMode &&
+            gamePhase !== 'enter_bet' &&
+            gamePhase !== 'session_setup' &&
+            gamePhase !== 'dealer_card' && (
+              <PlayerArea
+                cards={currentPlayerCards}
+                handTotal={playerTotal}
+                isTarget={gamePhase === 'playing' && cardTarget === 'hand1'}
+                onClickArea={gamePhase === 'playing' ? () => setCardTarget('hand1') : undefined}
+              />
+            )}
 
-          {/* Player area: split mode - two hands side by side */}
           {isSplitMode && gamePhase === 'playing' && (
             <div className="split-hands-row">
               <PlayerArea
                 cards={splitHandCards[0]}
                 handTotal={splitHandTotals[0]}
-                isTarget={cardTarget === 'player' && activeSplitHand === 0}
-                onClickArea={() => { setCardTarget('player'); setActiveSplitHand(0); }}
+                isTarget={cardTarget === 'hand1'}
+                onClickArea={() => {
+                  setCardTarget('hand1');
+                  setActiveSplitHand(0);
+                }}
                 label="Hand 1"
               />
               <PlayerArea
                 cards={splitHandCards[1]}
                 handTotal={splitHandTotals[1]}
-                isTarget={cardTarget === 'player' && activeSplitHand === 1}
-                onClickArea={() => { setCardTarget('player'); setActiveSplitHand(1); }}
+                isTarget={cardTarget === 'hand2'}
+                onClickArea={() => {
+                  setCardTarget('hand2');
+                  setActiveSplitHand(1);
+                }}
                 label="Hand 2"
               />
             </div>
           )}
 
-          {/* Strategy advisor */}
-          {recommendation && !isSplitMode && (gamePhase === 'playing' || gamePhase === 'hand_over') && (
+          {isSplitMode && gamePhase === 'playing' && (
+            <div className="split-strategy-row">
+              {splitRecommendations[0] && (
+                <StrategyAdvisor
+                  recommendation={splitRecommendations[0]}
+                  trueCount={trueCount}
+                  label="Hand 1"
+                  compact
+                  highlighted={activeSplitHand === 0}
+                />
+              )}
+              {splitRecommendations[1] && (
+                <StrategyAdvisor
+                  recommendation={splitRecommendations[1]}
+                  trueCount={trueCount}
+                  label="Hand 2"
+                  compact
+                  highlighted={activeSplitHand === 1}
+                />
+              )}
+            </div>
+          )}
+
+          {!isSplitMode && recommendation && gamePhase === 'playing' && (
             <StrategyAdvisor recommendation={recommendation} trueCount={trueCount} />
           )}
 
-          {/* Card selector */}
           <CardSelector
             gamePhase={gamePhase}
             onCardClick={onCardClick}
             cardTarget={cardTarget}
-            onToggleTarget={() => setCardTarget(prev => prev === 'player' ? 'dealer' : 'player')}
+            onSetTarget={setCardTarget}
+            isSplitMode={isSplitMode}
+            canHit={canHit}
           />
 
-          {/* Outcome buttons */}
-          {(gamePhase === 'playing' || gamePhase === 'hand_over') && (
+          {gamePhase === 'playing' && (
             <OutcomeButtons
               betAmount={currentBet}
               isSplitMode={isSplitMode}
+              canSplitHand={canSplitHand}
+              isDoubled={isDoubled}
+              splitHands={splitHands}
+              bothSplitOutcomesSelected={bothSplitOutcomesSelected}
               onOutcome={recordOutcome}
-              onSplitOutcome={recordSplitOutcome}
+              onRecordSplit={recordSplitOutcome}
               onEnterSplit={enterSplitMode}
               onExitSplit={exitSplitMode}
+              onSetDoubled={setDoubled}
+              onToggleSplitOutcome={toggleSplitOutcome}
+              onToggleSplitDoubled={toggleSplitDoubled}
             />
           )}
         </div>
       </main>
 
-      {/* History overlay */}
       {showHistory && (
         <HandHistory
           hands={allHands}
@@ -278,7 +244,6 @@ export default function App() {
         />
       )}
 
-      {/* Confirmation modal */}
       {confirmAction && (
         <ConfirmModal
           title={confirmAction === 'newShoe' ? 'New Shoe' : 'New Session'}

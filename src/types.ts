@@ -9,8 +9,7 @@ export type GamePhase =
   | 'dealer_card'
   | 'player_card_1'
   | 'player_card_2'
-  | 'playing'
-  | 'hand_over';
+  | 'playing';
 
 export type StrategyAction = 'H' | 'S' | 'D' | 'P' | 'Rh' | 'Rs' | 'Rp';
 // H=Hit, S=Stand, D=Double, P=Split, Rh=Surrender/Hit, Rs=Surrender/Stand, Rp=Surrender/Split
@@ -28,6 +27,7 @@ export interface Hand {
   recommendedAction: string;
   wasDoubled?: boolean;
   wasSplit?: boolean;
+  splitGroupId?: string;
 }
 
 export interface Session {
